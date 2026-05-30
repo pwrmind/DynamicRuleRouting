@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>CYBER-ROUTING SYSTEM v1.1</title>
+    <style>
+        :root {
+            --bg-color: #0a0a12;
+            --panel-bg: #121224;
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff0055;
+            --neon-green: #39ff14;
+            --neon-yellow: #ffe600;
+            --text-color: #c0c0d0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 10px var(--neon-cyan);
+            margin-bottom: 5px;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            color: var(--neon-magenta);
+            margin-bottom: 20px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--neon-cyan);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            padding: 15px;
+            border-radius: 4px;
+        }
+
+        /* Игровое поле */
+        #world-map {
+            display: grid;
+            grid-template-columns: repeat(10, 40px);
+            grid-template-rows: repeat(10, 40px);
+            gap: 2px;
+            background: #05050a;
+            padding: 5px;
+            border: 2px solid var(--neon-magenta);
+            box-shadow: 0 0 15px rgba(255, 0, 85, 0.2);
+        }
+
+        .cell {
+            width: 40px;
+            height: 40px;
+            background: #1a1a2e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            transition: all 0.2s ease;
+            border: 1px solid #252545;
+        }
+
+        .cell.base {
+            background: #003366;
+            color: var(--neon-cyan);
+            border-color: var(--neon-cyan);
+        }
+
+        .cell.cargo {
+            background: #665500;
+            color: var(--neon-yellow);
+            border-color: var(--neon-yellow);
+        }
+
+        .cell.wall {
+            background: #331122;
+            border-color: var(--neon-magenta);
+        }
+
+        .cell.robot {
+            background: var(--neon-cyan) !important;
+            color: #000 !important;
+            box-shadow: 0 0 15px var(--neon-cyan);
+            font-size: 14px;
+        }
+
+        .cell.robot.has-cargo {
+            background: var(--neon-yellow) !important;
+            box-shadow: 0 0 15px var(--neon-yellow);
+        }
+
+        /* Панель матриц */
+        .matrix-dashboard {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 320px;
+        }
+
+        .matrix-row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: flex-start;
+        }
+
+        .matrix-block {
+            background: #0d0d1a;
+            border: 1px solid #333355;
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        .matrix-title {
+            font-size: 12px;
+            color: var(--neon-cyan);
+            margin-bottom: 8px;
+            border-bottom: 1px solid #333355;
+            padding-bottom: 3px;
+        }
+
+        .grid-3x3 {
+            display: grid;
+            grid-template-columns: repeat(3, 25px);
+            gap: 2px;
+        }
+
+        .m-cell {
+            width: 25px;
+            height: 25px;
+            background: #151525;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #8888a0;
+            border: 1px solid #22223a;
+        }
+
+        .m-cell.active {
+            color: var(--neon-green);
+            font-weight: bold;
+            background: #102510;
+        }
+
+        .m-cell.target {
+            color: var(--neon-yellow);
+            font-weight: bold;
+            background: #252510;
+        }
+
+        .m-cell.wall {
+            color: var(--neon-magenta);
+            font-weight: bold;
+            background: #251015;
+        }
+
+        /* Логи и управление */
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: transparent;
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 8px 15px;
+            cursor: pointer;
+            font-family: inherit;
+            text-transform: uppercase;
+            font-size: 12px;
+            box-shadow: 0 0 5px rgba(0, 243, 255, 0.2);
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: var(--neon-cyan);
+            color: #000;
+            box-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        #log-panel {
+            margin-top: 15px;
+            height: 100px;
+            overflow-y: auto;
+            background: #05050a;
+            border: 1px solid #333355;
+            padding: 8px;
+            font-size: 11px;
+            color: #8888a0;
+        }
+
+        .attention-weights {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 11px;
+        }
+
+        .weight-bar {
+            height: 6px;
+            background: var(--neon-magenta);
+            transition: width 0.2s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>NEURAL ATTENTION ROUTING CORE</h1>
+    <div class="subtitle">System Status: Operational // Task: Cargo Delivery</div>
+
+    <div class="main-container">
+        <!-- Левая часть: Карта и управление -->
+        <div>
+            <div class="panel">
+                <div id="world-map"></div>
+                <div class="controls">
+                    <button id="btn-tick">Такт (Step)</button>
+                    <button id="btn-auto">Авто (Play)</button>
+                </div>
+            </div>
+
+            <div class="panel" style="margin-top: 15px; width: 408px; box-sizing: border-box;">
+                <div class="matrix-title" style="color: var(--neon-magenta)">ATTENTION SCORES (Выбор правила)</div>
+                <div id="weights-output" class="attention-weights"></div>
+                <div id="log-panel"></div>
+            </div>
+        </div>
+
+        <!-- Правая часть: Матрицы состояния ИИ -->
+        <div class="matrix-dashboard panel">
+            <div class="matrix-title">CURRENT QUERY (Окружение робота 3x3)</div>
+            <div class="matrix-row">
+                <div class="matrix-block">
+                    <div id="matrix-query" class="grid-3x3"></div>
+                </div>
+                <div style="font-size: 12px; max-width: 300px; color: #8888a0;">
+                    Текущий скан сенсоров вокруг робота. <br>
+                    <span style="color:var(--neon-yellow)">C</span> - Цель (Склад/База)<br>
+                    <span style="color:var(--neon-magenta)">W</span> - Стена / Препятствие
+                </div>
+            </div>
+
+            <div class="matrix-title">KNOWLEDGE BASE (Keys: Условия → Values: Действия)</div>
+
+            <!-- Правило 1 -->
+            <div class="matrix-row">
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Key 1: Цель Сверху</div>
+                    <div id="k1" class="grid-3x3"></div>
+                </div>
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Value 1: Идти Вверх</div>
+                    <div id="v1" class="grid-3x3"></div>
+                </div>
+            </div>
+
+            <!-- Правило 2 -->
+            <div class="matrix-row">
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Key 2: Цель Справа</div>
+                    <div id="k2" class="grid-3x3"></div>
+                </div>
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Value 2: Идти Вправо</div>
+                    <div id="v2" class="grid-3x3"></div>
+                </div>
+            </div>
+
+            <!-- Правило 3 -->
+            <div class="matrix-row">
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Key 3: Цель Слева</div>
+                    <div id="k3" class="grid-3x3"></div>
+                </div>
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Value 3: Идти Влево</div>
+                    <div id="v3" class="grid-3x3"></div>
+                </div>
+            </div>
+
+            <!-- Правило 4 -->
+            <div class="matrix-row">
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Key 4: Цель Снизу</div>
+                    <div id="k4" class="grid-3x3"></div>
+                </div>
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Value 4: Идти Вниз</div>
+                    <div id="v4" class="grid-3x3"></div>
+                </div>
+            </div>
+
+            <!-- Правило 5 (Обход стены) -->
+            <div class="matrix-row">
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Key 5: Препятствие Спереди</div>
+                    <div id="k5" class="grid-3x3"></div>
+                </div>
+                <div class="matrix-block">
+                    <div class="matrix-title" style="font-size:10px;">Value 5: Свернуть Вбок</div>
+                    <div id="v5" class="grid-3x3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- КОНФИГУРАЦИЯ МИРА ---
+        const MAP_SIZE = 10;
+
+        // 0 - пусто, 1 - стена, 2 - База (старт), 3 - Склад (груз)
+        const world = [
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+            [1, 2, 0, 0, 0, 1, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 1, 0, 0, 0, 1],
+            [1, 0, 0, 1, 0, 1, 0, 1, 0, 1],
+            [1, 0, 0, 1, 0, 0, 0, 1, 0, 1],
+            [1, 1, 0, 1, 1, 1, 0, 1, 0, 1],
+            [1, 0, 0, 0, 0, 1, 0, 1, 0, 1],
+            [1, 0, 1, 1, 0, 0, 0, 0, 0, 1],
+            [1, 0, 0, 0, 0, 1, 0, 0, 3, 1],
+            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+        ];
+
+        let robot = { x: 1, y: 1, hasCargo: false };
+        let autoInterval = null;
+
+        // --- БАЗА ЗНАНИЙ (МАТРИЦЫ ПРАВИЛ) ---
+        const rules = [
+            {
+                name: "Цель Сверху",
+                key: [[0, 2, 0], [0, 0, 0], [0, 0, 0]],
+                value: [[0, 1, 0], [0, 0, 0], [0, 0, 0]]
+            },
+            {
+                name: "Цель Справа",
+                key: [[0, 0, 0], [0, 0, 2], [0, 0, 0]],
+                value: [[0, 0, 0], [0, 0, 1], [0, 0, 0]]
+            },
+            {
+                name: "Цель Слева",
+                key: [[0, 0, 0], [2, 0, 0], [0, 0, 0]],
+                value: [[0, 0, 0], [1, 0, 0], [0, 0, 0]]
+            },
+            {
+                name: "Цель Снизу",
+                key: [[0, 0, 0], [0, 0, 0], [0, 2, 0]],
+                value: [[0, 0, 0], [0, 0, 0], [0, 1, 0]]
+            },
+            {
+                name: "Стена впереди при движении",
+                key: [[0, -1, 0], [0, 0, 0], [0, 0, 0]],
+                value: [[0, 0, 0], [0.5, 0, 0.5], [0, 0, 0]] // Разворот влево или вправо
+            }
+        ];
+
+        // --- МАТЕМАТИКА ATTENTION ---
+        function flatten(matrix) {
+            return matrix.reduce((acc, row) => acc.concat(row), []);
+        }
+
+        function softmax(vector) {
+            const max = Math.max(...vector);
+            const exps = vector.map(x => Math.exp(x - max));
+            const sum = exps.reduce((a, b) => a + b, 0);
+            return exps.map(x => x / sum);
+        }
+
+        function getQueryMatrix() {
+            let query = [];
+            const targetType = robot.hasCargo ? 2 : 3; // база или склад
+            for (let i = -1; i <= 1; i++) {
+                let row = [];
+                for (let j = -1; j <= 1; j++) {
+                    let ny = robot.y + i;
+                    let nx = robot.x + j;
+                    if (ny < 0 || ny >= MAP_SIZE || nx < 0 || nx >= MAP_SIZE) {
+                        row.push(-1); // край карты = стена
+                    } else if (world[ny][nx] === 1) {
+                        row.push(-1); // стена
+                    } else if (world[ny][nx] === targetType) {
+                        row.push(2);  // цель
+                    } else {
+                        row.push(0);  // пусто
+                    }
+                }
+                query.push(row);
+            }
+            return query;
+        }
+
+        function stepSimulation() {
+            const queryMatrix = getQueryMatrix();
+            const Q = flatten(queryMatrix);
+            let scores = [];
+
+            // Расчёт скалярного произведения (упрощённое совпадение)
+            rules.forEach(rule => {
+                const K = flatten(rule.key);
+                let dotProduct = 0;
+                for (let i = 0; i < 9; i++) {
+                    // Если в ключе задано условие (не 0) и знак совпадает со знаком в Q
+                    if (K[i] !== 0 && Math.sign(K[i]) === Math.sign(Q[i])) {
+                        dotProduct += 5.0;
+                    }
+                }
+                if (dotProduct === 0) dotProduct = 0.5; // базовый шум
+                scores.push(dotProduct);
+            });
+
+            const weights = softmax(scores);
+
+            // Взвешенная сумма матриц действий
+            let finalActionVector = new Array(9).fill(0);
+            rules.forEach((rule, idx) => {
+                const V = flatten(rule.value);
+                const w = weights[idx];
+                for (let i = 0; i < 9; i++) {
+                    finalActionVector[i] += V[i] * w;
+                }
+            });
+
+            // Маскирование: в стены ходить нельзя
+            for (let i = 0; i < 9; i++) {
+                if (Q[i] === -1) finalActionVector[i] = -Infinity;
+            }
+
+            // Выбор лучшего направления
+            let bestIndex = -1;
+            let maxVal = -Infinity;
+            for (let i = 0; i < 9; i++) {
+                if (finalActionVector[i] > maxVal) {
+                    maxVal = finalActionVector[i];
+                    bestIndex = i;
+                }
+            }
+
+            // Индексы вектора 3x3 в смещения [dy, dx]
+            const moves = [
+                [-1, -1], [-1, 0], [-1, 1],
+                [0, -1], [0, 0], [0, 1],
+                [1, -1], [1, 0], [1, 1]
+            ];
+
+            let dy = 0, dx = 0;
+            if (bestIndex !== -1 && maxVal !== -Infinity) {
+                [dy, dx] = moves[bestIndex];
+            } else {
+                // fallback: случайное доступное направление
+                const validMoves = moves.filter((_, idx) => Q[idx] !== -1);
+                if (validMoves.length > 0) {
+                    [dy, dx] = validMoves[Math.floor(Math.random() * validMoves.length)];
+                }
+            }
+
+            // Перемещение
+            robot.x += dx;
+            robot.y += dy;
+
+            // Проверка событий груз/база
+            if (world[robot.y][robot.x] === 3 && !robot.hasCargo) {
+                robot.hasCargo = true;
+                log("ГРУЗ ЗАБРАН. Переключение матрицы целей на БАЗУ.");
+            } else if (world[robot.y][robot.x] === 2 && robot.hasCargo) {
+                robot.hasCargo = false;
+                log("ГРУЗ ДОСТАВЛЕН НА БАЗУ! Цикл завершен.");
+            }
+
+            // Обновление интерфейса
+            renderWorld();
+            renderDashboard(queryMatrix, weights);
+        }
+
+        // --- ОТРИСОВКА ИНТЕРФЕЙСА ---
+        function createMapDOM() {
+            const mapContainer = document.getElementById('world-map');
+            mapContainer.innerHTML = '';
+            for (let r = 0; r < MAP_SIZE; r++) {
+                for (let c = 0; c < MAP_SIZE; c++) {
+                    const div = document.createElement('div');
+                    div.id = `cell-${r}-${c}`;
+                    div.className = 'cell';
+                    if (world[r][c] === 1) div.classList.add('wall');
+                    if (world[r][c] === 2) { div.classList.add('base'); div.innerText = 'БАЗА'; }
+                    if (world[r][c] === 3) { div.classList.add('cargo'); div.innerText = 'СКЛАД'; }
+                    mapContainer.appendChild(div);
+                }
+            }
+        }
+
+        function renderWorld() {
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('robot', 'has-cargo'));
+            const robotCell = document.getElementById(`cell-${robot.y}-${robot.x}`);
+            if (robotCell) {
+                robotCell.classList.add('robot');
+                if (robot.hasCargo) robotCell.classList.add('has-cargo');
+                robotCell.innerText = robot.hasCargo ? '🤖📦' : '🤖';
+            }
+            // Восстановление надписей статичных клеток
+            for (let r = 0; r < MAP_SIZE; r++) {
+                for (let c = 0; c < MAP_SIZE; c++) {
+                    if (world[r][c] === 2 && (robot.y !== r || robot.x !== c))
+                        document.getElementById(`cell-${r}-${c}`).innerText = 'БАЗА';
+                    if (world[r][c] === 3 && (robot.y !== r || robot.x !== c))
+                        document.getElementById(`cell-${r}-${c}`).innerText = 'СКЛАД';
+                }
+            }
+        }
+
+        function render3x3(matrix, elementId) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = '';
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 3; c++) {
+                    const div = document.createElement('div');
+                    div.className = 'm-cell';
+                    let val = matrix[r][c];
+                    if (val === 2) { div.classList.add('target'); div.innerText = 'C'; }
+                    else if (val === -1) { div.classList.add('wall'); div.innerText = 'W'; }
+                    else if (val > 0) { div.classList.add('active'); div.innerText = val.toFixed(1); }
+                    else { div.innerText = '0'; }
+                    container.appendChild(div);
+                }
+            }
+        }
+
+        function renderKnowledgeBase() {
+            // Отображение статических ключей и значений правил
+            render3x3(rules[0].key, 'k1'); render3x3(rules[0].value, 'v1');
+            render3x3(rules[1].key, 'k2'); render3x3(rules[1].value, 'v2');
+            render3x3(rules[2].key, 'k3'); render3x3(rules[2].value, 'v3');
+            render3x3(rules[3].key, 'k4'); render3x3(rules[3].value, 'v4');
+            render3x3(rules[4].key, 'k5'); render3x3(rules[4].value, 'v5');
+        }
+
+        function renderDashboard(queryMatrix, weights) {
+            render3x3(queryMatrix, 'matrix-query');
+
+            // Веса внимания в виде полосок
+            const weightsContainer = document.getElementById('weights-output');
+            weightsContainer.innerHTML = '';
+            rules.forEach((rule, idx) => {
+                const wPercent = (weights[idx] * 100).toFixed(1);
+                const row = document.createElement('div');
+                row.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+                        <span>${rule.name}</span><span>${wPercent}%</span>
+                    </div>
+                    <div style="background:#222; width:100%; height:6px; margin-bottom:8px;">
+                        <div class="weight-bar" style="width: ${wPercent}%;"></div>
+                    </div>
+                `;
+                weightsContainer.appendChild(row);
+            });
+        }
+
+        function log(msg) {
+            const p = document.getElementById('log-panel');
+            p.innerHTML += `<div>[SYSTEM LOG]: ${msg}</div>`;
+            p.scrollTop = p.scrollHeight;
+        }
+
+        // --- УПРАВЛЕНИЕ ---
+        document.getElementById('btn-tick').addEventListener('click', () => {
+            stepSimulation();
+        });
+
+        const btnAuto = document.getElementById('btn-auto');
+        btnAuto.addEventListener('click', () => {
+            if (autoInterval) {
+                clearInterval(autoInterval);
+                autoInterval = null;
+                btnAuto.innerText = "Авто (Play)";
+                log("Симуляция приостановлена.");
+            } else {
+                autoInterval = setInterval(stepSimulation, 300);
+                btnAuto.innerText = "Стоп (Pause)";
+                log("Запущен автоматический цикл маршрутизации.");
+            }
+        });
+
+        // Инициализация системы
+        createMapDOM();
+        renderKnowledgeBase();
+        stepSimulation(); // первый такт для отображения
+        log("Нейро-матричное ядро инициализировано. Ожидание такта...");
+    </script>
+</body>
+</html>
