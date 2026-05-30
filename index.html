@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CYBER-ROUTING SYSTEM v1.1</title>
+    <title>CYBER-ROUTING SYSTEM v1.2 (Fixed)</title>
     <style>
         :root {
             --bg-color: #0a0a12;
@@ -56,7 +56,6 @@
             border-radius: 4px;
         }
 
-        /* Игровое поле */
         #world-map {
             display: grid;
             grid-template-columns: repeat(10, 40px);
@@ -81,36 +80,20 @@
             border: 1px solid #252545;
         }
 
-        .cell.base {
-            background: #003366;
-            color: var(--neon-cyan);
-            border-color: var(--neon-cyan);
-        }
-
-        .cell.cargo {
-            background: #665500;
-            color: var(--neon-yellow);
-            border-color: var(--neon-yellow);
-        }
-
-        .cell.wall {
-            background: #331122;
-            border-color: var(--neon-magenta);
-        }
-
-        .cell.robot {
-            background: var(--neon-cyan) !important;
+        .cell.base { background: #003366; color: var(--neon-cyan); border-color: var(--neon-cyan); }
+        .cell.cargo { background: #665500; color: var(--neon-yellow); border-color: var(--neon-yellow); }
+        .cell.wall { background: #331122; border-color: var(--neon-magenta); }
+        .cell.robot { 
+            background: var(--neon-cyan) !important; 
             color: #000 !important;
             box-shadow: 0 0 15px var(--neon-cyan);
             font-size: 14px;
         }
-
         .cell.robot.has-cargo {
             background: var(--neon-yellow) !important;
             box-shadow: 0 0 15px var(--neon-yellow);
         }
 
-        /* Панель матриц */
         .matrix-dashboard {
             flex: 1;
             display: flex;
@@ -158,26 +141,10 @@
             color: #8888a0;
             border: 1px solid #22223a;
         }
+        .m-cell.active { color: var(--neon-green); font-weight: bold; background: #102510; }
+        .m-cell.target { color: var(--neon-yellow); font-weight: bold; background: #252510; }
+        .m-cell.wall { color: var(--neon-magenta); font-weight: bold; background: #251015; }
 
-        .m-cell.active {
-            color: var(--neon-green);
-            font-weight: bold;
-            background: #102510;
-        }
-
-        .m-cell.target {
-            color: var(--neon-yellow);
-            font-weight: bold;
-            background: #252510;
-        }
-
-        .m-cell.wall {
-            color: var(--neon-magenta);
-            font-weight: bold;
-            background: #251015;
-        }
-
-        /* Логи и управление */
         .controls {
             margin-top: 15px;
             display: flex;
@@ -259,8 +226,8 @@
                     <div id="matrix-query" class="grid-3x3"></div>
                 </div>
                 <div style="font-size: 12px; max-width: 300px; color: #8888a0;">
-                    Текущий скан сенсоров вокруг робота. <br>
-                    <span style="color:var(--neon-yellow)">C</span> - Цель (Склад/База)<br>
+                    Текущий скан сенсоров вокруг робота.<br>
+                    <span style="color:var(--neon-yellow)">C</span> - Направление цели<br>
                     <span style="color:var(--neon-magenta)">W</span> - Стена / Препятствие
                 </div>
             </div>
@@ -315,14 +282,14 @@
                 </div>
             </div>
 
-            <!-- Правило 5 (Обход стены) -->
+            <!-- Правило 5 -->
             <div class="matrix-row">
                 <div class="matrix-block">
-                    <div class="matrix-title" style="font-size:10px;">Key 5: Препятствие Спереди</div>
+                    <div class="matrix-title" style="font-size:10px;">Key 5: Препятствие</div>
                     <div id="k5" class="grid-3x3"></div>
                 </div>
                 <div class="matrix-block">
-                    <div class="matrix-title" style="font-size:10px;">Value 5: Свернуть Вбок</div>
+                    <div class="matrix-title" style="font-size:10px;">Value 5: Уход вбок</div>
                     <div id="v5" class="grid-3x3"></div>
                 </div>
             </div>
@@ -332,50 +299,52 @@
     <script>
         // --- КОНФИГУРАЦИЯ МИРА ---
         const MAP_SIZE = 10;
-
         // 0 - пусто, 1 - стена, 2 - База (старт), 3 - Склад (груз)
         const world = [
             [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-            [1, 2, 0, 0, 0, 1, 0, 0, 0, 1],
+            [1, 2, 0, 0, 1, 0, 0, 0, 0, 1],
+            [1, 0, 1, 0, 1, 0, 1, 1, 0, 1],
+            [1, 0, 1, 0, 0, 0, 0, 1, 0, 1],
+            [1, 0, 1, 1, 1, 1, 0, 1, 0, 1],
             [1, 0, 0, 0, 0, 1, 0, 0, 0, 1],
-            [1, 0, 0, 1, 0, 1, 0, 1, 0, 1],
-            [1, 0, 0, 1, 0, 0, 0, 1, 0, 1],
-            [1, 1, 0, 1, 1, 1, 0, 1, 0, 1],
-            [1, 0, 0, 0, 0, 1, 0, 1, 0, 1],
-            [1, 0, 1, 1, 0, 0, 0, 0, 0, 1],
-            [1, 0, 0, 0, 0, 1, 0, 0, 3, 1],
+            [1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+            [1, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+            [1, 0, 1, 1, 1, 1, 0, 0, 3, 1],
             [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
         ];
 
-        let robot = { x: 1, y: 1, hasCargo: false };
+        let robot = { x: 1, y: 7, hasCargo: false }; // Старт у Базы
         let autoInterval = null;
 
-        // --- БАЗА ЗНАНИЙ (МАТРИЦЫ ПРАВИЛ) ---
+        // Память посещений (для разрушения циклов)
+        let memoryMatrix = Array(MAP_SIZE).fill(0).map(() => Array(MAP_SIZE).fill(0));
+
+        // --- БАЗА ЗНАНИЙ (ПРАВИЛА) ---
         const rules = [
             {
-                name: "Цель Сверху",
-                key: [[0, 2, 0], [0, 0, 0], [0, 0, 0]],
-                value: [[0, 1, 0], [0, 0, 0], [0, 0, 0]]
+                name: "Цель в верхнем полушарии",
+                key: [[2,2,2],[0,0,0],[0,0,0]],
+                value: [[0.2,1.0,0.2],[0,0,0],[0,0,0]]
             },
             {
-                name: "Цель Справа",
-                key: [[0, 0, 0], [0, 0, 2], [0, 0, 0]],
-                value: [[0, 0, 0], [0, 0, 1], [0, 0, 0]]
+                name: "Цель в правом полушарии",
+                key: [[0,0,2],[0,0,2],[0,0,2]],
+                value: [[0,0,0.2],[0,0,1.0],[0,0,0.2]]
             },
             {
-                name: "Цель Слева",
-                key: [[0, 0, 0], [2, 0, 0], [0, 0, 0]],
-                value: [[0, 0, 0], [1, 0, 0], [0, 0, 0]]
+                name: "Цель в левом полушарии",
+                key: [[2,0,0],[2,0,0],[2,0,0]],
+                value: [[0.2,0,0],[1.0,0,0],[0.2,0,0]]
             },
             {
-                name: "Цель Снизу",
-                key: [[0, 0, 0], [0, 0, 0], [0, 2, 0]],
-                value: [[0, 0, 0], [0, 0, 0], [0, 1, 0]]
+                name: "Цель в нижнем полушарии",
+                key: [[0,0,0],[0,0,0],[2,2,2]],
+                value: [[0,0,0],[0,0,0],[0.2,1.0,0.2]]
             },
             {
-                name: "Стена впереди при движении",
-                key: [[0, -1, 0], [0, 0, 0], [0, 0, 0]],
-                value: [[0, 0, 0], [0.5, 0, 0.5], [0, 0, 0]] // Разворот влево или вправо
+                name: "Обход препятствий",
+                key: [[0,-1,0],[-1,0,-1],[0,-1,0]],
+                value: [[0.5,0,0.5],[0,0,0],[0.5,0,0.5]]
             }
         ];
 
@@ -388,54 +357,72 @@
             const max = Math.max(...vector);
             const exps = vector.map(x => Math.exp(x - max));
             const sum = exps.reduce((a, b) => a + b, 0);
-            return exps.map(x => x / sum);
+            return exps.map(x => x / (sum || 1));
         }
 
         function getQueryMatrix() {
-            let query = [];
-            const targetType = robot.hasCargo ? 2 : 3; // база или склад
+            let query = Array(3).fill(0).map(() => Array(3).fill(0));
+            const targetType = robot.hasCargo ? 2 : 3; 
+
+            // Глобальные координаты цели
+            let targetY = 0, targetX = 0;
+            for (let r = 0; r < MAP_SIZE; r++) {
+                for (let c = 0; c < MAP_SIZE; c++) {
+                    if (world[r][c] === targetType) { targetY = r; targetX = c; }
+                }
+            }
+
+            const diffY = targetY - robot.y;
+            const diffX = targetX - robot.x;
+
             for (let i = -1; i <= 1; i++) {
-                let row = [];
                 for (let j = -1; j <= 1; j++) {
                     let ny = robot.y + i;
                     let nx = robot.x + j;
-                    if (ny < 0 || ny >= MAP_SIZE || nx < 0 || nx >= MAP_SIZE) {
-                        row.push(-1); // край карты = стена
-                    } else if (world[ny][nx] === 1) {
-                        row.push(-1); // стена
-                    } else if (world[ny][nx] === targetType) {
-                        row.push(2);  // цель
+                    
+                    // Стены и границы
+                    if (ny < 0 || ny >= MAP_SIZE || nx < 0 || nx >= MAP_SIZE || world[ny][nx] === 1) {
+                        query[i + 1][j + 1] = -1;
                     } else {
-                        row.push(0);  // пусто
+                        // Проекция глобального направления на локальную окрестность
+                        let isTargetDirection = false;
+                        if (diffY < 0 && i === -1) isTargetDirection = true; // цель выше
+                        if (diffY > 0 && i === 1) isTargetDirection = true;  // цель ниже
+                        if (diffX < 0 && j === -1) isTargetDirection = true; // цель левее
+                        if (diffX > 0 && j === 1) isTargetDirection = true;  // цель правее
+                        
+                        if (isTargetDirection) {
+                            query[i + 1][j + 1] = 2;
+                        }
                     }
                 }
-                query.push(row);
             }
             return query;
         }
 
         function stepSimulation() {
+            // Штраф за повторное посещение (anti-loop)
+            memoryMatrix[robot.y][robot.x] += 1.5;
+
             const queryMatrix = getQueryMatrix();
             const Q = flatten(queryMatrix);
+
             let scores = [];
 
-            // Расчёт скалярного произведения (упрощённое совпадение)
+            // Скалярное произведение Query и Key
             rules.forEach(rule => {
                 const K = flatten(rule.key);
                 let dotProduct = 0;
                 for (let i = 0; i < 9; i++) {
-                    // Если в ключе задано условие (не 0) и знак совпадает со знаком в Q
-                    if (K[i] !== 0 && Math.sign(K[i]) === Math.sign(Q[i])) {
-                        dotProduct += 5.0;
-                    }
+                    if (K[i] === 2 && Q[i] === 2) dotProduct += 4.0;
+                    if (K[i] === -1 && Q[i] === -1) dotProduct += 2.0;
                 }
-                if (dotProduct === 0) dotProduct = 0.5; // базовый шум
-                scores.push(dotProduct);
+                scores.push(dotProduct || 0.1);
             });
 
             const weights = softmax(scores);
 
-            // Взвешенная сумма матриц действий
+            // Взвешенная сумма Value-матриц
             let finalActionVector = new Array(9).fill(0);
             rules.forEach((rule, idx) => {
                 const V = flatten(rule.value);
@@ -445,58 +432,66 @@
                 }
             });
 
-            // Маскирование: в стены ходить нельзя
-            for (let i = 0; i < 9; i++) {
-                if (Q[i] === -1) finalActionVector[i] = -Infinity;
-            }
-
-            // Выбор лучшего направления
-            let bestIndex = -1;
-            let maxVal = -Infinity;
-            for (let i = 0; i < 9; i++) {
-                if (finalActionVector[i] > maxVal) {
-                    maxVal = finalActionVector[i];
-                    bestIndex = i;
-                }
-            }
-
-            // Индексы вектора 3x3 в смещения [dy, dx]
+            // Индексы направлений (3x3 -> dy,dx)
             const moves = [
-                [-1, -1], [-1, 0], [-1, 1],
-                [0, -1], [0, 0], [0, 1],
-                [1, -1], [1, 0], [1, 1]
+                [-1,-1], [-1,0], [-1,1],
+                [0,-1],  [0,0],  [0,1],
+                [1,-1],  [1,0],  [1,1]
             ];
 
-            let dy = 0, dx = 0;
-            if (bestIndex !== -1 && maxVal !== -Infinity) {
-                [dy, dx] = moves[bestIndex];
-            } else {
-                // fallback: случайное доступное направление
-                const validMoves = moves.filter((_, idx) => Q[idx] !== -1);
-                if (validMoves.length > 0) {
-                    [dy, dx] = validMoves[Math.floor(Math.random() * validMoves.length)];
+            // Маскирование стен и памяти
+            for (let i = 0; i < 9; i++) {
+                if (Q[i] === -1 || i === 4) { 
+                    finalActionVector[i] = -Infinity;
+                } else {
+                    let ny = robot.y + moves[i][0];
+                    let nx = robot.x + moves[i][1];
+                    finalActionVector[i] -= memoryMatrix[ny][nx]; 
                 }
             }
 
-            // Перемещение
+            // ε-greedy: 5% случайный выбор, чтобы вырваться из петли
+            let bestIndex = -1;
+            if (Math.random() < 0.05) {
+                const valid = moves.map((_, idx) => idx).filter(idx => finalActionVector[idx] !== -Infinity);
+                if (valid.length > 0) {
+                    bestIndex = valid[Math.floor(Math.random() * valid.length)];
+                }
+            } else {
+                let maxVal = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (finalActionVector[i] > maxVal) {
+                        maxVal = finalActionVector[i];
+                        bestIndex = i;
+                    }
+                }
+            }
+
+            let dy = 0, dx = 0;
+            if (bestIndex !== -1) {
+                [dy, dx] = moves[bestIndex];
+            }
+
+            // Движение
             robot.x += dx;
             robot.y += dy;
 
-            // Проверка событий груз/база
+            // Логика захвата/сброса груза
             if (world[robot.y][robot.x] === 3 && !robot.hasCargo) {
                 robot.hasCargo = true;
-                log("ГРУЗ ЗАБРАН. Переключение матрицы целей на БАЗУ.");
+                memoryMatrix = Array(MAP_SIZE).fill(0).map(() => Array(MAP_SIZE).fill(0));
+                log("📦 ГРУЗ ЗАБРАН! Цель переключена на БАЗУ.");
             } else if (world[robot.y][robot.x] === 2 && robot.hasCargo) {
                 robot.hasCargo = false;
-                log("ГРУЗ ДОСТАВЛЕН НА БАЗУ! Цикл завершен.");
+                memoryMatrix = Array(MAP_SIZE).fill(0).map(() => Array(MAP_SIZE).fill(0));
+                log("⚡ ГРУЗ ДОСТАВЛЕН НА БАЗУ! Цикл завершён.");
             }
 
-            // Обновление интерфейса
             renderWorld();
             renderDashboard(queryMatrix, weights);
         }
 
-        // --- ОТРИСОВКА ИНТЕРФЕЙСА ---
+        // --- ОТРИСОВКА ---
         function createMapDOM() {
             const mapContainer = document.getElementById('world-map');
             mapContainer.innerHTML = '';
@@ -514,14 +509,38 @@
         }
 
         function renderWorld() {
-            document.querySelectorAll('.cell').forEach(c => c.classList.remove('robot', 'has-cargo'));
+            // Сброс всех клеток
+            document.querySelectorAll('.cell').forEach(c => {
+                c.classList.remove('robot', 'has-cargo');
+                c.style.background = '';
+            });
+
+            // Подсветка памяти (тепловая карта)
+            for (let r = 0; r < MAP_SIZE; r++) {
+                for (let c = 0; c < MAP_SIZE; c++) {
+                    const cell = document.getElementById(`cell-${r}-${c}`);
+                    if (cell && world[r][c] === 0) {
+                        const mem = memoryMatrix[r][c];
+                        if (mem > 0) {
+                            let opacity = Math.min(mem / 5, 0.8);
+                            cell.style.background = `rgba(255, 0, 85, ${opacity})`;
+                        } else {
+                            cell.style.background = '#1a1a2e';
+                        }
+                    }
+                }
+            }
+
+            // Робот
             const robotCell = document.getElementById(`cell-${robot.y}-${robot.x}`);
             if (robotCell) {
                 robotCell.classList.add('robot');
                 if (robot.hasCargo) robotCell.classList.add('has-cargo');
                 robotCell.innerText = robot.hasCargo ? '🤖📦' : '🤖';
+                robotCell.style.background = robot.hasCargo ? 'var(--neon-yellow)' : 'var(--neon-cyan)';
             }
-            // Восстановление надписей статичных клеток
+
+            // Восстановление статических надписей
             for (let r = 0; r < MAP_SIZE; r++) {
                 for (let c = 0; c < MAP_SIZE; c++) {
                     if (world[r][c] === 2 && (robot.y !== r || robot.x !== c))
@@ -532,8 +551,9 @@
             }
         }
 
-        function render3x3(matrix, elementId) {
+        function render3x3(matrix, elementId, isKey = false) {
             const container = document.getElementById(elementId);
+            if (!container) return;
             container.innerHTML = '';
             for (let r = 0; r < 3; r++) {
                 for (let c = 0; c < 3; c++) {
@@ -549,19 +569,9 @@
             }
         }
 
-        function renderKnowledgeBase() {
-            // Отображение статических ключей и значений правил
-            render3x3(rules[0].key, 'k1'); render3x3(rules[0].value, 'v1');
-            render3x3(rules[1].key, 'k2'); render3x3(rules[1].value, 'v2');
-            render3x3(rules[2].key, 'k3'); render3x3(rules[2].value, 'v3');
-            render3x3(rules[3].key, 'k4'); render3x3(rules[3].value, 'v4');
-            render3x3(rules[4].key, 'k5'); render3x3(rules[4].value, 'v5');
-        }
-
         function renderDashboard(queryMatrix, weights) {
             render3x3(queryMatrix, 'matrix-query');
 
-            // Веса внимания в виде полосок
             const weightsContainer = document.getElementById('weights-output');
             weightsContainer.innerHTML = '';
             rules.forEach((rule, idx) => {
@@ -576,6 +586,13 @@
                     </div>
                 `;
                 weightsContainer.appendChild(row);
+            });
+        }
+
+        function initKnowledgeBaseUI() {
+            rules.forEach((rule, idx) => {
+                render3x3(rule.key, `k${idx + 1}`, true);
+                render3x3(rule.value, `v${idx + 1}`, false);
             });
         }
 
@@ -598,16 +615,16 @@
                 btnAuto.innerText = "Авто (Play)";
                 log("Симуляция приостановлена.");
             } else {
-                autoInterval = setInterval(stepSimulation, 300);
+                autoInterval = setInterval(stepSimulation, 150);
                 btnAuto.innerText = "Стоп (Pause)";
                 log("Запущен автоматический цикл маршрутизации.");
             }
         });
 
-        // Инициализация системы
+        // --- СТАРТ ---
         createMapDOM();
-        renderKnowledgeBase();
-        stepSimulation(); // первый такт для отображения
+        initKnowledgeBaseUI();
+        stepSimulation();
         log("Нейро-матричное ядро инициализировано. Ожидание такта...");
     </script>
 </body>
